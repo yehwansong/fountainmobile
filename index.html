@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script type="module">
+        // Import Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        // Firebase Config - Replace with your actual Firebase project config
+        const firebaseConfig = {
+  apiKey: "AIzaSyC72-spUFEX2l3E4vRQawR2MUI-Lu8ijRE",
+  authDomain: "seen-117ab.firebaseapp.com",
+  databaseURL: "https://seen-117ab-default-rtdb.firebaseio.com",
+  projectId: "seen-117ab",
+  storageBucket: "seen-117ab.firebasestorage.app",
+  messagingSenderId: "21506282802",
+  appId: "1:21506282802:web:739a99d712d95ad6ca732b",
+  measurementId: "G-3HN2S100KW"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        const touchStatusRef = ref(database, "touch-status");
+
+        let touchCount = 0;
+        let lastTouchTime = Date.now();
+        let lastRealTouchTime = Date.now();
+        let simulationActive = false;
+        let simulateTouchInterval = null;
+
+        function logTouch() {
+            let now = Date.now();
+            lastRealTouchTime = now; // Update last real touch time
+
+            if (now - lastTouchTime < 3000) {
+                touchCount++;
+            } else {
+                touchCount = 1;
+            }
+            lastTouchTime = now;
+
+            if (touchCount >= 3) {
+                set(touchStatusRef, "on");
+                touchCount = 0;
+            }
+        }
+
+        function monitorTouchInactivity() {
+            setInterval(() => {
+                let now = Date.now();
+                if (now - lastRealTouchTime >= 10000) { // No real touch for 1 min
+                    set(touchStatusRef, "off");
+                }
+            }, 5000); // Check every 5 seconds
+        }
+
+        // Listen for changes in Firebase touch status
+        onValue(touchStatusRef, (snapshot) => {
+            const status = snapshot.val();
+            if (status === "on") {
+                startSimulatedTouches();
+            } else {
+                stopSimulatedTouches();
+            }
+        });
+
+        function startSimulatedTouches() {
+            if (simulationActive) return;
+            simulationActive = true;
+            simulateTouchInterval = setInterval(() => {
+                let centerX = window.innerWidth / 2;
+                let centerY = window.innerHeight / 2;
+                let randomX = centerX + (Math.random() * 100 - 50);
+                let randomY = centerY + (Math.random() * 100 - 50);
+                createDot(randomX, randomY);
+            }, 500);
+
+        }
+
+        function stopSimulatedTouches() {
+            simulationActive = false;
+            clearInterval(simulateTouchInterval);
+        }
+
+        // Attach touch event listener to detect real touches
+        document.addEventListener("touchstart", (event) => {
+            for (let touch of event.touches) {
+                createDot(touch.clientX, touch.clientY);
+                logTouch();
+            }
+        });
+
+        monitorTouchInactivity();
+    </script>
+    <title>Red Dots on Touch</title>
+    <style>
+        * {
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: red;
+        }
+        .dot {
+            position: absolute;
+            width: 800px;
+            height: 800px;
+            border-radius: 50%;
+            transform: scale(0);
+            pointer-events: none;
+        }
+        .class-0 { background-color: #ff2400; }
+        .class-1 { background-color: #fff200; }
+        .class-2 { background-color: #0033ed; }
+        .class-3 { background-color: #00ef77; }
+    </style>
+</head>
+<body>
+<script>
+    let dotContainer = document.createElement("div");
+    document.body.appendChild(dotContainer);
+    let maxDots = 100;
+    let dots = [];
+    let maxTransitions = 30;
+    let activeTransitions = 0;
+
+    function createDot(x, y) {
+        if (activeTransitions >= maxTransitions) {
+            return;
+        }
+
+        let dot = document.createElement("div");
+        dot.classList.add("dot");
+        dot.style.left = `${x - 400}px`;
+        dot.style.top = `${y - 400}px`;
+
+        let dotCount = dots.length;
+        dot.classList.add(`class-${dotCount % 4}`);
+
+        dotContainer.appendChild(dot);
+        dots.push(dot);
+
+        if (dots.length > maxDots) {
+            let oldDot = dots.shift();
+            oldDot.remove();
+        }
+
+        activeTransitions++;
+
+        setTimeout(() => {
+            dot.style.transition = `transform ${Math.random() * 5 + 5}s ease-out`;
+            dot.style.transform = "scale(1)";
+
+            dot.addEventListener("transitionend", () => {
+                activeTransitions = Math.max(0, activeTransitions - 1);
+                dot.remove();
+                dots = dots.filter((d) => d !== dot);
+            }, { once: true });
+
+        }, 10);
+    }
+
+    function resetDots() {
+        dots.forEach((dot) => dot.remove());
+        dots = [];
+        activeTransitions = 0;
+    }
+
+    setInterval(() => {
+        location.reload();
+    }, 30000);
+
+    document.addEventListener("touchmove", function (event) {
+        if (event.scale !== 1) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+
+    document.addEventListener("touchend", function (event) {
+        lastTouchTime = Date.now();
+    });
+
+    window.onerror = function () {
+        location.reload();
+    };
+</script>
+
+</body>
+</html>
